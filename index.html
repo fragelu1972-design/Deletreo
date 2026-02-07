@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Deletreo Master 500</title>
+    <style>
+        :root { --bg: #0f172a; --card: #1e293b; --accent: #f59e0b; --success: #22c55e; --danger: #f43f5e; --yellow: #fde047; --mix: #ec4899; --mirror: #06b6d4; }
+        * { box-sizing: border-box; touch-action: manipulation; }
+        body { background: var(--bg); color: white; font-family: system-ui, sans-serif; margin: 0; display: flex; align-items: center; height: 100vh; overflow: hidden; justify-content: center; }
+        
+        #setup, #game-container { width: 95%; max-width: 400px; text-align: center; }
+        .app-title { font-size: 1.5rem; color: var(--yellow); margin-bottom: 10px; }
+        
+        .config-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 15px; background: #1e293b; padding: 10px; border-radius: 12px; }
+        .config-item label { font-size: 0.6rem; color: #94a3b8; display: block; }
+        select { background: #0f172a; color: white; border: 1px solid var(--accent); padding: 5px; border-radius: 5px; width: 100%; font-size: 0.75rem; }
+
+        .levels-container { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .level-btn { background: var(--card); border: 1.5px solid var(--accent); color: white; padding: 10px; border-radius: 10px; font-size: 0.85rem; cursor: pointer; font-weight: bold; }
+        .btn-full { grid-column: span 2; border-color: var(--mix); color: var(--mix); }
+
+        #timer { font-size: 2.5rem; font-weight: 900; color: var(--yellow); }
+        .word-card { background: var(--card); padding: 20px; border-radius: 20px; border: 1px solid #445566; position: relative; }
+        .mirror-indicator { color: var(--mirror); font-weight: bold; font-size: 0.7rem; margin-bottom: 5px; }
+        
+        .audio-btn { background: var(--accent); border: none; width: 60px; height: 60px; border-radius: 50%; font-size: 2rem; color: white; cursor: pointer; }
+        #word-input { width: 100%; font-size: 1.5rem; padding: 10px; border-radius: 10px; border: 2px solid #334155; background: #0f172a; color: white; text-align: center; margin: 15px 0; }
+        #reveal-text { font-size: 1.1rem; font-weight: bold; color: var(--yellow); margin-bottom: 10px; min-height: 1.2rem; }
+        
+        .btn-action { padding: 10px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; color: white; flex: 1; font-size: 0.75rem; }
+
+        /* Pantalla Resultados Compacta */
+        #results-screen { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.95); align-items: center; justify-content: center; z-index: 100; padding: 10px; }
+        .results-card { background: var(--card); width: 100%; max-width: 350px; border-radius: 15px; padding: 15px; max-height: 85vh; display: flex; flex-direction: column; border: 1px solid var(--accent); }
+        #history-list { overflow-y: auto; margin: 10px 0; font-size: 0.8rem; }
+        .res-row { display: flex; justify-content: space-between; padding: 6px; border-bottom: 1px solid #334155; }
+        .correct-flash { background: #14532d !important; }
+        .wrong-flash { background: #7f1d1d !important; }
+    </style>
+</head>
+<body>
+
+    <div id="setup">
+        <h1 class="app-title">DELETREO MASTER 500</h1>
+        <div class="config-grid">
+            <div class="config-item"><label>TIEMPO</label><select id="time-limit"><option value="60">60s</option><option value="120">120s</option><option value="9999">∞</option></select></div>
+            <div class="config-item"><label>VELOCIDAD</label><select id="voice-speed"><option value="0.4">Lento</option><option value="0.6" selected>Normal</option></select></div>
+            <div class="config-item"><label>ESPEJO</label><select id="mirror-mode"><option value="off">Off</option><option value="on">On</option></select></div>
+        </div>
+        <div class="levels-container">
+            <button class="level-btn" onclick="startGame('b_v')">B / V</button>
+            <button class="level-btn" onclick="startGame('h_tildes')">H / Tildes</button>
+            <button class="level-btn" onclick="startGame('g_j_x')">G / J / X</button>
+            <button class="level-btn" onclick="startGame('c_s_z')">C / S / Z</button>
+            <button class="level-btn" onclick="startGame('ll_y')">LL / Y</button>
+            <button class="level-btn btn-full" onclick="startGame('mix')">🚀 RETO MIX (500 PALABRAS)</button>
+        </div>
+    </div>
+
+    <div id="game-container" style="display:none">
+        <div id="timer">60s</div>
+        <div class="word-card" id="main-card">
+            <div id="mir-tag" class="mirror-indicator" style="display:none">MODO ESPEJO 🪞 (Escribe al revés)</div>
+            <button class="audio-btn" onclick="speakWord()">🔊</button>
+            <div id="reveal-text"></div>
+            <input type="text" id="word-input" autocomplete="off" autofocus spellcheck="false">
+            <div style="display:flex; gap:8px;">
+                <button class="btn-action" style="background:#475569" onclick="revealWord()">REVELAR</button>
+                <button class="btn-action" style="background:#334155" onclick="skipWord()">SALTAR</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="results-screen">
+        <div class="results-card">
+            <h3 style="margin:0; text-align:center; color:var(--yellow)">RESUMEN</h3>
+            <div id="history-list"></div>
+            <button class="btn-action" style="background:var(--success); width:100%" onclick="location.reload()">REINTENTAR</button>
+        </div>
+    </div>
+
+    <script>
+        const wordsData = {
+            b_v: ["hervir", "valla", "vaya", "recibir", "advertir", "obvio", "contribuir", "subrayar", "benévolo", "reivindicar", "vagabundo", "prohibir", "evadir", "basura", "bravo", "viento", "embutido", "bisílabo", "viceversa", "ambiguo", "vívido", "beber", "vivir", "burbuja", "vulnerabilidad", "verbo", "buscapié", "biología", "vocal", "bóveda", "absolver", "abundante", "adverbio", "albedrío", "alvéolo", "amabilidad", "anduvo", "atribuir", "avalar", "balanza", "bandera", "barba", "barrera", "batalla", "bautismo", "bazar", "belleza", "bendecir", "beneficio", "biblioteca", "bienvenida", "bigote", "billete", "biografía", "bisnieto", "bizcocho", "blanco", "blando", "bloque", "bobina", "boca", "boda", "bolsa", "bomba", "bondad", "bonito", "borrador", "bosque", "botella", "botín", "brazo", "breve", "brillante", "brisa", "broma", "bronce", "bruja", "brújula", "bruto", "bucear", "bueno", "buey", "bufanda", "bujía", "bullicio", "bulto", "buque", "burla", "burro", "buscar", "butaca", "buzón", "caballo", "cabaña", "cabeza", "cabina", "cable", "cabo", "calvo", "clavo", "cobrar", "combate", "convivir", "curva"],
+            h_tildes: ["zanahoria", "hielo", "cohete", "huérfano", "azahar", "exhibir", "ahorro", "búho", "vehículo", "prohíbo", "había", "hicieron", "huida", "hábito", "herramienta", "hélice", "hormiga", "humildad", "hipopótamo", "héroe", "rehen", "alcohol", "deshacer", "ahijado", "búfalo", "máquina", "lápiz", "rápido", "atención", "canción", "huésped", "hiedra", "hierro", "hígado", "higiene", "hilo", "hincar", "hinchar", "hipnosis", "hipócrita", "hipótesis", "historia", "hocico", "hogar", "hoguera", "hoja", "holgazán", "hombre", "hombro", "homenaje", "homicidio", "hondo", "honestidad", "hongo", "honra", "hora", "horario", "horca", "horizonte", "hormigón", "horno", "horóscopo", "horror", "hortaliza", "hospedaje", "hospital", "hostil", "hoyo", "hueco", "huelga", "huella", "huerto", "hueso", "huevo", "humanidad", "humo", "humor", "hundir", "huracán", "hurto", "adhesivo", "ahogar", "ahora", "ahorrar", "ahuyentar", "albahaca", "almohada", "anhelo", "bahía", "bohemio", "cacahuete", "coherente", "cohibir", "desahucio", "desheredar", "deshielo", "deshojar", "deshuesar", "enhebrar", "exhalar", "exhausto"],
+            g_j_x: ["extranjero", "exagerar", "berenjena", "corregir", "exhibición", "garaje", "crujir", "geología", "jeroglífico", "ajedrez", "exacto", "oxígeno", "excursión", "ejercicio", "jirafa", "gigante", "explicar", "jengibre", "experiencia", "gesto", "extremo", "viaje", "mensaje", "religión", "existir", "extraño", "proteger", "tejer", "exceso", "objetivo", "agencia", "agente", "agitar", "alojamiento", "antología", "aprendizaje", "asfixia", "auje", "axila", "axioma", "bagaje", "brujería", "cajón", "canje", "cerrajería", "cirugía", "colegio", "conserje", "contagio", "coraje", "crujido", "drenaje", "eje", "ejecución", "ejemplo", "ejército", "elixir", "elogio", "energia", "equipaje", "erección", "espejismo", "exabrupto", "examen", "exasperar", "excelente", "excéntrico", "excepción", "excesivo", "excluir", "excomulgar", "excusar", "exención", "exequias", "exhalar", "exhaustivo", "exhortar", "exigencia", "exilio", "existencia", "éxodo", "exorbitante", "exótico", "expansión", "expectativa", "expedición", "expeler", "expirar", "explayar", "explícito", "explorar", "explosión", "exportar", "exposición", "expresar", "exprimir", "expulsar", "exquisito", "extender", "exterior", "exterminar", "externo", "extinguir", "extraer"],
+            c_s_z: ["decisión", "conciencia", "escena", "ascensión", "zigzag", "abrazo", "acerola", "actualización", "adolescencia", "agradecer", "amanecer", "análisis", "antifaz", "anunciar", "aparecer", "aprendizaje", "asfixia", "atroz", "ausencia", "azúcar", "barniz", "belleza", "bendición", "buceo", "calabaza", "calzado", "capacidad", "capataz", "cebra", "cecina", "ceder", "ceguera", "celos", "célula", "cemento", "ceniza", "cepillo", "cera", "cerca", "cerdo", "cerebro", "cerveza", "césped", "cesta", "cicatriz", "ciego", "cielo", "ciencia", "cierto", "cifra", "cima", "cinco", "cincel", "cine", "cinta", "cintura", "circo", "ciruela", "cisne", "ciudad", "civil", "cocina", "conocer", "crucial", "cruzar", "decidir", "decir", "deducir", "delicioso", "derecha", "descalzo", "descender", "desconocer", "disfraz", "distancia", "docena", "dulce", "eficacia", "ejercicio", "empezar", "encender", "encima", "entonces", "erizo", "escasez", "escoger", "esperanza", "establecer", "estación", "feliz", "fuerza", "gracias", "hacer", "hazaña", "hechizo", "hicieron", "incapaz", "incendio", "índice", "inocencia", "izquierda", "lápiz", "lazo", "lección", "luz", "maíz", "manzana", "marzo", "mecer", "mezclar", "nacer", "nariz", "noticia", "ofrecer", "paciencia", "parecer", "paz", "pedazo", "pincel", "piscina", "plazo", "pozo", "precio", "producir", "raíz", "razón", "receta", "rechazar", "reducir", "reemplazar", "relucir", "riqueza", "rozar", "sacerdote", "saco", "sagaz", "salvaje", "satisfacción", "sección", "sencillo", "sepia", "silencio", "sucio", "taza", "tenaz", "tiza", "torpeza", "trazo", "vacío", "veloz", "vencer", "vicio", "voz", "zapato", "zona", "zorro"],
+            ll_y: ["apoyo", "hallar", "valla", "vaya", "atropellar", "ayuda", "ballena", "batalla", "billar", "bolillo", "botella", "caballo", "calle", "capilla", "cepillo", "cerrar", "chillar", "cuchillo", "degollar", "destello", "detallar", "doncella", "enrollar", "fallar", "folleto", "galleta", "gallina", "gallo", "guerrilla", "hebilla", "huella", "humillar", "llamar", "llano", "llave", "llegar", "llenar", "llevar", "llorar", "lluvia", "malla", "maravilla", "martillo", "medalla", "mejilla", "muelle", "muralla", "novillo", "olla", "orgullo", "orilla", "pabellón", "paella", "palillo", "pantalla", "pastilla", "patilla", "pellizcar", "peluquín", "pesadilla", "pillar", "pillo", "pollito", "pollo", "querella", "rallar", "rayar", "rellenar", "repollo", "rodilla", "rollo", "sello", "sencillo", "silla", "talla", "taller", "tallo", "taquilla", "tobillo", "toalla", "tortilla", "valla", "vajilla", "valle", "vello", "yacimiento", "yate", "yegua", "yema", "yerno", "yeso", "yodo", "yoga", "yogur", "yuca", "yudo", "yunque", "yute", "yuxtaponer"]
+        };
+
+        let currentWord = "", hits = 0, misses = 0, timeLeft = 60, timerInterval, history = [], isWaiting = false, masterList = [], queue = [], mirrorMode = false;
+
+        function startGame(level) {
+            timeLeft = parseInt(document.getElementById('time-limit').value);
+            mirrorMode = document.getElementById('mirror-mode').value === 'on';
+            masterList = level === 'mix' ? Object.values(wordsData).flat() : wordsData[level];
+            queue = [...masterList].sort(() => Math.random() - 0.5);
+            
+            document.getElementById('setup').style.display = 'none';
+            document.getElementById('game-container').style.display = 'block';
+            document.getElementById('mir-tag').style.display = mirrorMode ? 'block' : 'none';
+            
+            if(timeLeft < 9000) {
+                timerInterval = setInterval(() => {
+                    if(!isWaiting) {
+                        timeLeft--;
+                        document.getElementById('timer').innerText = timeLeft + "s";
+                        if(timeLeft <= 0) endGame();
+                    }
+                }, 1000);
+            } else { document.getElementById('timer').innerText = "∞"; }
+            nextWord();
+        }
+
+        function nextWord() {
+            if(queue.length === 0) queue = [...masterList].sort(() => Math.random() - 0.5);
+            currentWord = queue.pop();
+            document.getElementById('word-input').value = "";
+            document.getElementById('word-input').focus();
+            speakWord();
+        }
+
+        function speakWord() {
+            window.speechSynthesis.cancel();
+            const ut = new SpeechSynthesisUtterance(currentWord);
+            ut.lang = 'es-ES';
+            ut.rate = document.getElementById('voice-speed').value;
+            window.speechSynthesis.speak(ut);
+        }
+
+        function revealWord() { 
+            const rev = document.getElementById('reveal-text');
+            const mirWord = currentWord.split('').reverse().join('');
+            rev.innerText = mirrorMode ? `${currentWord} (${mirWord})` : currentWord.toUpperCase();
+            rev.style.display = 'block';
+        }
+
+        function skipWord() { processAnswer(false, "(Saltada)"); }
+
+        document.getElementById('word-input').addEventListener('keypress', (e) => {
+            if(e.key === 'Enter' && !isWaiting) {
+                const val = e.target.value.trim().toLowerCase();
+                const target = mirrorMode ? currentWord.split('').reverse().join('').toLowerCase() : currentWord.toLowerCase();
+                if(val) processAnswer(val === target, val);
+            }
+        });
+
+        function processAnswer(isCorrect, val) {
+            isWaiting = true;
+            isCorrect ? hits++ : misses++;
+            const mirWord = currentWord.split('').reverse().join('');
+            history.push({w: currentWord, m: mirWord, u: val, c: isCorrect});
+            
+            const card = document.getElementById('main-card');
+            card.classList.add(isCorrect ? 'correct-flash' : 'wrong-flash');
+            revealWord();
+
+            setTimeout(() => {
+                card.classList.remove('correct-flash', 'wrong-flash');
+                document.getElementById('reveal-text').style.display = 'none';
+                isWaiting = false;
+                nextWord();
+            }, 1000);
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            document.getElementById('game-container').style.display = 'none';
+            document.getElementById('results-screen').style.display = 'flex';
+            
+            document.getElementById('history-list').innerHTML = 
+                `<p style="text-align:center; font-weight:bold">${hits}✓ | ${misses}✗</p>` + 
+                history.map(h => {
+                    const sol = mirrorMode ? `${h.w} (${h.m})` : h.w;
+                    return `<div class="res-row"><span>${sol}</span><span style="color:${h.c?'var(--success)':'var(--danger)'}">${h.c?'✓':h.u}</span></div>`
+                }).join('');
+        }
+    </script>
+</body>
+</html>
